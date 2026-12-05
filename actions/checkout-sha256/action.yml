@@ -1,0 +1,39 @@
+name: Checkout (sha256 object format)
+description: >
+  Checks out a repository whose Git object format is sha256. actions/checkout cannot
+  do this (it initialises a sha1 repository and the fetch fails), so this action does
+  the same job with plain git. The token is passed only to the fetch and is masked.
+inputs:
+  ref:
+    description: Commit SHA (or ref) to check out.
+    default: ${{ github.sha }}
+  depth:
+    description: Fetch depth.
+    default: "1"
+  token:
+    description: Token used to fetch (read access to the repository is enough).
+    default: ${{ github.token }}
+  fetch-ref:
+    description: Optional extra commit SHA or ref to fetch (not checked out), for example a base commit.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Fetch and check out
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REF: ${{ inputs.ref }}
+        DEPTH: ${{ inputs.depth }}
+        EXTRA_REF: ${{ inputs.fetch-ref }}
+      run: |
+        set -euo pipefail
+        git init --quiet --object-format=sha256 .
+        git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+        AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+        echo "::add-mask::${AUTH#AUTHORIZATION: basic }"
+        git -c "http.extraheader=${AUTH}" fetch --quiet --depth="$DEPTH" origin "$REF"
+        git checkout --quiet --detach FETCH_HEAD
+        if [ -n "$EXTRA_REF" ]; then
+          git -c "http.extraheader=${AUTH}" fetch --quiet --depth="$DEPTH" origin "$EXTRA_REF"
+        fi
