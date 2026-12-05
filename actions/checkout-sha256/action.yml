@@ -28,6 +28,9 @@ runs:
         EXTRA_REF: ${{ inputs.fetch-ref }}
       run: |
         set -euo pipefail
+        # Mask the raw token before anything else touches it, so a caller-supplied
+        # token (not a GitHub secret) is never printed in the log.
+        echo "::add-mask::${GH_TOKEN}"
         git init --quiet --object-format=sha256 .
         git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
         AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
